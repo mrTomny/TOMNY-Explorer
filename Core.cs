@@ -48,6 +48,11 @@ struct FolderSize {
     public bool Partial;
 }
 static class Fs {
+    public static string NativePath(string path){
+        if(String.IsNullOrEmpty(path)||path.Length<248||path.StartsWith(@"\\?\",StringComparison.Ordinal)||path.StartsWith(@"\\.\",StringComparison.Ordinal))return path;
+        if(path.StartsWith(@"\\",StringComparison.Ordinal))return @"\\?\UNC\"+path.Substring(2);
+        return Path.IsPathRooted(path)?@"\\?\"+path:path;
+    }
     public static string Normalize(string s){
         s=s.Trim().Trim('"');
         if(s.Length==0)throw new ArgumentException("Введите путь.");
@@ -168,7 +173,7 @@ static class Usage {
           catch(DirectoryNotFoundException){r.ReadStatus=ReadStatus.Missing;return r;}
           catch(UnauthorizedAccessException){r.ReadStatus=ReadStatus.Denied;}
           catch(IOException){}
-        using(var file=CreateFileW(path,0x80000000u,7,IntPtr.Zero,3,0,IntPtr.Zero)) {
+        using(var file=CreateFileW(Fs.NativePath(path),0x80000000u,7,IntPtr.Zero,3,0,IntPtr.Zero)) {
             if(!file.IsInvalid)r.ReadStatus=ReadStatus.Readable;
             else {
                 int e=Marshal.GetLastWin32Error();
