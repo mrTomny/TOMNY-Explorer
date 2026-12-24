@@ -24,7 +24,7 @@ static class SizeText {
 }
 sealed class Entry {
     public string Name,Path;
-    public bool Folder,Link,Unknown,Partial,ScanFailed;
+    public bool Folder,Link,Unknown,Partial,ScanFailed;public ScanIssue RootIssue;public long SkippedLinks,DeniedObjects,MissingObjects,ReadErrors;public bool SizeOverflow;
     public DateTime Modified;
     public long? Bytes;
     public string UsageText="";public long? ChildFiles,ChildDirectories;public FileAttributes Attributes;
@@ -42,8 +42,9 @@ sealed class DirectoryListing {
     public readonly List<Entry> Rows=new List<Entry>();
     public string Error;
 }
+enum ScanIssue { None, Denied, Missing, ReadError }
 struct FolderSize {
-    public long Bytes;public long Files,Directories;public bool RootError;
+    public long Bytes;public long Files,Directories;public bool RootError;public ScanIssue RootIssue;public long SkippedLinks,DeniedObjects,MissingObjects,ReadErrors;public bool SizeOverflow;
     public bool Partial;
 }
 static class Fs {
@@ -60,6 +61,21 @@ static class Fs {
         return p==null?null:p.FullName;
     }
     static bool Expected(Exception ex){return ex is IOException||ex is UnauthorizedAccessException||ex is System.Security.SecurityException||ex is NotSupportedException||ex is ArgumentException;}
+    public static ScanIssue ClassifyScanIssue(Exception ex){
+        if(ex is UnauthorizedAccessException||ex is System.Security.SecurityException||(ex is IOException&&(ex.HResult&65535)==5))return ScanIssue.Denied;
+        if(ex is FileNotFoundException||ex is DirectoryNotFoundException||(ex is IOException&&((ex.HResult&65535)==2||(ex.HResult&65535)==3)))return ScanIssue.Missing;
+        return ScanIssue.ReadError;
+    }
+    static void RecordIssue(ref FolderSize output,Exception ex,bool root){
+        output.Partial=true;var issue=ClassifyScanIssue(ex);
+        if(issue==ScanIssue.Denied)output.DeniedObjects++;
+        else if(issue==ScanIssue.Missing)output.MissingObjects++;
+        else output.ReadErrors++;
+        if(root){output.RootError=true;output.RootIssue=issue;}
+    }
+    public static void ApplyFolderSize(Entry e,FolderSize r){
+      e.ScanFailed=r.RootError;e.RootIssue=r.RootIssue;e.Bytes=r.RootError?(long?)null:r.Bytes;e.Partial=r.Partial;e.ChildFiles=r.RootError?(long?)null:r.Files;e.ChildDirectories=r.RootError?(long?)null:r.Directories;e.SkippedLinks=r.SkippedLinks;e.DeniedObjects=r.DeniedObjects;e.MissingObjects=r.MissingObjects;e.ReadErrors=r.ReadErrors;e.SizeOverflow=r.SizeOverflow;
+    }
     public static DirectoryListing Entries(string path,CancellationToken cancel){
         var result=new DirectoryListing();
         try {
@@ -74,7 +90,7 @@ static class Fs {
                         row.Modified=File.GetLastWriteTime(p);
                         if(!row.Folder)row.Bytes=new FileInfo(p).Length;
                     }
-                } catch(Exception ex){if(!Expected(ex))throw;row.Unknown=true;}
+                } catch(Exception ex){if(!Expected(ex))throw;row.Unknown=true;row.RootIssue=ClassifyScanIssue(ex);}
                 result.Rows.Add(row);
             }
         } catch(Exception ex){if(!Expected(ex))throw;result.Error=ex.Message;}
@@ -86,19 +102,19 @@ static class Fs {
         while(remaining.Count>0){
             cancel.ThrowIfCancellationRequested(); string directory=remaining.Pop();
             try {
-                if((File.GetAttributes(directory)&FileAttributes.ReparsePoint)!=0){output.Partial=true;continue;}
+                if((File.GetAttributes(directory)&FileAttributes.ReparsePoint)!=0){output.Partial=true;output.SkippedLinks++;continue;}
                 foreach(var f in Directory.EnumerateFileSystemEntries(directory)){
                     cancel.ThrowIfCancellationRequested();
                     try {
                         if(progress!=null&&clock.ElapsedMilliseconds>180){progress(output.Files,output.Directories);clock.Restart();}var attrs=File.GetAttributes(f);
-                        if((attrs&FileAttributes.ReparsePoint)!=0){output.Partial=true;continue;}
+                        if((attrs&FileAttributes.ReparsePoint)!=0){output.Partial=true;output.SkippedLinks++;continue;}
                         if((attrs&FileAttributes.Directory)!=0){output.Directories++;remaining.Push(f);continue;}
                         long len=new FileInfo(f).Length;output.Files++;
-                        if(long.MaxValue-output.Bytes<len){output.Bytes=long.MaxValue;output.Partial=true;}
+                        if(long.MaxValue-output.Bytes<len){output.Bytes=long.MaxValue;output.Partial=true;output.SizeOverflow=true;}
                         else output.Bytes+=len;
-                    } catch(Exception ex){if(!Expected(ex))throw;output.Partial=true;}
+                    } catch(Exception ex){if(!Expected(ex))throw;RecordIssue(ref output,ex,false);}
                 }
-            } catch(Exception ex){if(!Expected(ex))throw;output.Partial=true;if(directory==path&&output.Files==0&&output.Directories==0)output.RootError=true;}
+            } catch(Exception ex){if(!Expected(ex))throw;RecordIssue(ref output,ex,directory==path&&output.Files==0&&output.Directories==0);}
         }
         return output;
     }
