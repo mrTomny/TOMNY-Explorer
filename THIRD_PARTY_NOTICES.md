@@ -28,6 +28,6 @@ The initial GitHub-generated VisualStudio.gitignore template is from [github/git
 
 The current Build.ps1 compiles the explicitly listed C# sources, embeds Genesis.ico and Genesis.manifest, and references only installed framework assemblies. No NuGet package manifest or bundled third-party DLLs were found in the inspected project.
 
-The distribution rights and origin of the existing Genesis.ico remain to be confirmed before a public source release or binary distribution. Until confirmed, do not treat that asset as part of the GPL grant or publish it. The icon is not yet included in this repository. Historical prototypes, local settings, archives and test data must not be uploaded.
+The maintainer confirmed that Genesis.ico was created for TOMNY Explorer with GPT, rather than supplied as a third-party icon pack, and authorized its inclusion in the project. It is included as a project resource; the project's license applies to the extent rights are held by the maintainer. No separately licensed third-party icon package was identified. Historical prototypes, local settings, archives and personal or generated test data must not be uploaded.
 
 This inventory describes the inspected 0.2.0 prototype and must be rechecked whenever dependencies or resources change.
