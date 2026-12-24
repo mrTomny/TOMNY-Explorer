@@ -12,8 +12,9 @@ The current build uses the C# compiler provided by .NET Framework and references
 - PresentationCore.dll
 - PresentationFramework.dll
 - System.Xaml.dll
+- System.IO.Compression.dll (ZIP extraction)
 
-Native Windows APIs are imported from kernel32.dll, user32.dll, shell32.dll and rstrtmgr.dll (Windows Restart Manager). These components are provided by the installed Microsoft Windows / .NET Framework environment; they are not included or redistributed in this repository or the application executable. Microsoft software is subject to the applicable Microsoft license terms for the installed components, not this project's GNU GPL. Fonts provided by Windows are also not distributed here.
+File operations use the Windows Shell COM IFileOperation interface. Native Windows APIs are imported from kernel32.dll, user32.dll, shell32.dll and rstrtmgr.dll (Windows Restart Manager). These components are provided by the installed Microsoft Windows / .NET Framework environment; they are not included or redistributed in this repository or the application executable. Microsoft software is subject to the applicable Microsoft license terms for the installed components, not this project's GNU GPL. Fonts provided by Windows are also not distributed here.
 
 References:
 - [Microsoft Learn: .NET Framework overview](https://learn.microsoft.com/dotnet/framework/get-started/)
@@ -30,4 +31,4 @@ The current Build.ps1 compiles the explicitly listed C# sources, embeds Genesis.
 
 The maintainer confirmed that Genesis.ico was created for TOMNY Explorer with GPT, rather than supplied as a third-party icon pack, and authorized its inclusion in the project. It is included as a project resource; the project's license applies to the extent rights are held by the maintainer. No separately licensed third-party icon package was identified. Historical prototypes, local settings, archives and personal or generated test data must not be uploaded.
 
-This inventory describes the inspected 0.2.0 prototype and must be rechecked whenever dependencies or resources change.
+This inventory describes the inspected 0.2.0 release and must be rechecked whenever dependencies or resources change.
